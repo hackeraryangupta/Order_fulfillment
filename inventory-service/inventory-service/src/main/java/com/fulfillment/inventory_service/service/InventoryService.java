@@ -37,22 +37,32 @@ public class InventoryService {
         );
     }
     @Transactional
-    public InventoryResponse replenish(
-            String sku,
-            ReplenishmentRequest request
-    ){
-        int updatedRows=inventoryRepository.addStock(
-                sku,
-                request.getQuantity()
-        );
-        if(updatedRows==0){
-            throw new ResourceNotFoundException(
-                    "Inventory not found for SKU:"+sku
-                    );
-        }
-        return getInventory(sku);
+public InventoryResponse replenish(
+        String sku,
+        ReplenishmentRequest request
+) {
 
-    }
+    Inventory inventory = inventoryRepository
+            .findBySku(sku)
+            .orElseGet(() -> {
+                Inventory newInventory = new Inventory();
+                newInventory.setSku(sku);
+                newInventory.setAvailableQuantity(0);
+                return newInventory;
+            });
+
+    inventory.setAvailableQuantity(
+            inventory.getAvailableQuantity() + request.getQuantity()
+    );
+
+    Inventory savedInventory = inventoryRepository.save(inventory);
+
+    return new InventoryResponse(
+            savedInventory.getSku(),
+            savedInventory.getAvailableQuantity()
+    );
+}
+   
     @Transactional
     public ReservationResponse reserve(
             String orderId,
